@@ -1,0 +1,345 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Multi Behaviour Tally Counter</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      text-align: center;
+      margin: 0;
+      padding: 20px;
+      background: #1e1e2f;
+      color: white;
+      transition: background 0.3s ease;
+    }
+
+    h1 { margin-bottom: 5px; }
+
+    input, select {
+      padding: 6px;
+      border-radius: 6px;
+      border: none;
+      margin: 4px;
+    }
+
+    button {
+      padding: 6px 10px;
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+      font-weight: bold;
+    }
+
+    .profile-bar {
+      margin-bottom: 15px;
+    }
+
+    /* GRID LAYOUT FOR 3 PER ROW */
+    #counters {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 20px;
+      justify-items: center;
+      margin-top: 20px;
+    }
+
+    /* DARK TALLY CARD */
+    .counter {
+      background: #402f49;
+      padding: 15px;
+      border-radius: 12px;
+      width: 100%;
+      max-width: 380px;
+      box-shadow: 0 0 10px rgba(0,0,0,0.6);
+    }
+
+    .btn-group {
+      display: flex;
+      justify-content: center;
+      gap: 25px;
+      margin-bottom: 10px;
+      flex-wrap: wrap;
+    }
+
+    .duo {
+      display: flex;
+      gap: 6px;
+      padding: 6px 10px;
+      border-radius: 10px;
+    }
+
+    /* Behaviour Colours */
+    .accel { background: #4CAF50; color: white; }
+    .neutral { background: #9E9E9E; color: white; }
+    .decel { background: #f44336; color: white; }
+
+    /* Reset Buttons */
+    .reset-accel { background: #4CAF50; color: white; margin: 4px; }
+    .reset-neutral { background: #9E9E9E; color: white; margin: 4px; }
+    .reset-decel { background: #f44336; color: white; margin: 4px; }
+    .reset-all { background: #ff9800; color: white; margin: 4px; }
+
+    .delete-btn {
+      background: #e91e63;
+      color: white;
+      margin-top: 8px;
+    }
+
+    .count-text {
+      margin-bottom: 8px;
+    }
+
+    /* Background Panel */
+    .bg-panel {
+      position: fixed;
+      top: 10px;
+      right: 10px;
+      background: rgba(0,0,0,0.5);
+      padding: 10px;
+      border-radius: 10px;
+      backdrop-filter: blur(6px);
+    }
+
+    .preset {
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      border: 2px solid white;
+      cursor: pointer;
+      display: inline-block;
+      margin: 3px;
+    }
+
+    /* Responsive (optional but recommended) */
+    @media (max-width: 1000px) {
+      #counters {
+        grid-template-columns: repeat(2, 1fr);
+      }
+    }
+
+    @media (max-width: 650px) {
+      #counters {
+        grid-template-columns: repeat(1, 1fr);
+      }
+    }
+
+  </style>
+</head>
+<body>
+
+<h1>Multi Behaviour Tally Counter</h1>
+
+<div class="profile-bar">
+  <select id="profileSelect" onchange="switchProfile()"></select>
+  <input type="text" id="newProfileName" placeholder="New profile name">
+  <button onclick="addProfile()">Add Profile</button>
+  <button onclick="deleteProfile()">Delete Profile</button>
+</div>
+
+<input type="text" id="counterName" placeholder="Enter behaviour name">
+<button onclick="addCounter()">Add Behaviour</button>
+
+<div id="counters"></div>
+
+<div class="bg-panel">
+  <div>Background</div>
+  <div>
+    <span class="preset" style="background:#1e1e2f" onclick="setBg('#1e1e2f')"></span>
+    <span class="preset" style="background:#2c3e50" onclick="setBg('#2c3e50')"></span>
+    <span class="preset" style="background:#4a148c" onclick="setBg('#4a148c')"></span>
+    <span class="preset" style="background:#004d40" onclick="setBg('#004d40')"></span>
+    <span class="preset" style="background:#880e4f" onclick="setBg('#880e4f')"></span>
+  </div>
+  <input type="color" onchange="setBg(this.value)">
+</div>
+
+<script>
+let profiles = JSON.parse(localStorage.getItem("profiles")) || {};
+let currentProfile = localStorage.getItem("currentProfile");
+let savedBg = localStorage.getItem("bgColor");
+
+if (savedBg) document.body.style.background = savedBg;
+
+if (Object.keys(profiles).length === 0) {
+  profiles["Default"] = {};
+  currentProfile = "Default";
+}
+
+if (!currentProfile) currentProfile = Object.keys(profiles)[0];
+
+function saveAll() {
+  localStorage.setItem("profiles", JSON.stringify(profiles));
+  localStorage.setItem("currentProfile", currentProfile);
+}
+
+function setBg(color) {
+  document.body.style.background = color;
+  localStorage.setItem("bgColor", color);
+}
+
+function updateProfileDropdown() {
+  const select = document.getElementById("profileSelect");
+  select.innerHTML = "";
+  for (let name in profiles) {
+    const option = document.createElement("option");
+    option.value = name;
+    option.textContent = name;
+    if (name === currentProfile) option.selected = true;
+    select.appendChild(option);
+  }
+}
+
+function switchProfile() {
+  currentProfile = document.getElementById("profileSelect").value;
+  saveAll();
+  render();
+}
+
+function addProfile() {
+  const name = document.getElementById("newProfileName").value.trim();
+  if (!name || profiles[name]) return;
+
+  profiles[name] = {};
+  currentProfile = name;
+  document.getElementById("newProfileName").value = "";
+  saveAll();
+  updateProfileDropdown();
+  render();
+}
+
+function deleteProfile() {
+  if (Object.keys(profiles).length <= 1) return;
+
+  delete profiles[currentProfile];
+  currentProfile = Object.keys(profiles)[0];
+  saveAll();
+  updateProfileDropdown();
+  render();
+}
+
+function addCounter() {
+  const name = document.getElementById("counterName").value.trim();
+  if (!name) return;
+
+  const counters = profiles[currentProfile];
+  if (counters[name]) return;
+
+  counters[name] = { accel: 0, neutral: 0, decel: 0 };
+  document.getElementById("counterName").value = "";
+  saveAll();
+  render();
+}
+
+function render() {
+  const container = document.getElementById("counters");
+  container.innerHTML = "";
+
+  const counters = profiles[currentProfile];
+
+  for (let name in counters) {
+    const div = document.createElement("div");
+    div.className = "counter";
+
+    const title = document.createElement("h3");
+    title.textContent = name;
+    div.appendChild(title);
+
+    const counts = document.createElement("div");
+    counts.className = "count-text";
+    counts.innerHTML =
+      `Accel: ${counters[name].accel} | 
+       Neutral: ${counters[name].neutral} | 
+       Decel: ${counters[name].decel}`;
+    div.appendChild(counts);
+
+    const row = document.createElement("div");
+    row.className = "btn-group";
+
+    function createDuo(className, plusAction, minusAction) {
+      const duo = document.createElement("div");
+      duo.className = "duo";
+
+      const plus = document.createElement("button");
+      plus.textContent = "+";
+      plus.className = className;
+      plus.onclick = plusAction;
+
+      const minus = document.createElement("button");
+      minus.textContent = "-";
+      minus.className = className;
+      minus.onclick = minusAction;
+
+      duo.appendChild(plus);
+      duo.appendChild(minus);
+      return duo;
+    }
+
+    row.appendChild(createDuo("accel",
+      () => { counters[name].accel++; saveAll(); render(); },
+      () => { if (counters[name].accel > 0) counters[name].accel--; saveAll(); render(); }
+    ));
+
+    row.appendChild(createDuo("neutral",
+      () => { counters[name].neutral++; saveAll(); render(); },
+      () => { if (counters[name].neutral > 0) counters[name].neutral--; saveAll(); render(); }
+    ));
+
+    row.appendChild(createDuo("decel",
+      () => { counters[name].decel++; saveAll(); render(); },
+      () => { if (counters[name].decel > 0) counters[name].decel--; saveAll(); render(); }
+    ));
+
+    div.appendChild(row);
+
+    const resetAccel = document.createElement("button");
+    resetAccel.textContent = "Reset Accel";
+    resetAccel.className = "reset-accel";
+    resetAccel.onclick = () => { counters[name].accel = 0; saveAll(); render(); };
+
+    const resetNeutral = document.createElement("button");
+    resetNeutral.textContent = "Reset Neutral";
+    resetNeutral.className = "reset-neutral";
+    resetNeutral.onclick = () => { counters[name].neutral = 0; saveAll(); render(); };
+
+    const resetDecel = document.createElement("button");
+    resetDecel.textContent = "Reset Decel";
+    resetDecel.className = "reset-decel";
+    resetDecel.onclick = () => { counters[name].decel = 0; saveAll(); render(); };
+
+    const resetAll = document.createElement("button");
+    resetAll.textContent = "Reset All";
+    resetAll.className = "reset-all";
+    resetAll.onclick = () => {
+      counters[name] = { accel: 0, neutral: 0, decel: 0 };
+      saveAll();
+      render();
+    };
+
+    div.appendChild(resetAccel);
+    div.appendChild(resetNeutral);
+    div.appendChild(resetDecel);
+    div.appendChild(resetAll);
+
+    const del = document.createElement("button");
+    del.textContent = "Delete Behaviour";
+    del.className = "delete-btn";
+    del.onclick = () => {
+      delete counters[name];
+      saveAll();
+      render();
+    };
+
+    div.appendChild(del);
+    container.appendChild(div);
+  }
+}
+
+updateProfileDropdown();
+render();
+</script>
+
+</body>
+</html>
